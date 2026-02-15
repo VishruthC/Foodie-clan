@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  font-family: 'Inter', sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Scrollbar hiding for clean mobile UI */
+::-webkit-scrollbar {
+  width: 0px;
+  background: transparent;
+}

@@ -1,0 +1,5 @@
+{
+  "name": "Foodie clan",
+  "description": "A modern food court application featuring dual-role authentication for Students and Chefs, a dynamic menu system, and a clean, responsive UI.",
+  "requestFramePermissions": []
+}
