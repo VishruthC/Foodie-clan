@@ -21,10 +21,15 @@ export interface MenuItem {
   available: boolean;
 }
 
+export interface CartItem extends MenuItem {
+  quantity: number;
+}
+
 export interface Order {
   id: string;
   studentName: string;
-  items: MenuItem[];
+  studentId: string;
+  items: CartItem[];
   total: number;
   status: 'PENDING' | 'PREPARING' | 'READY' | 'COMPLETED';
   timestamp: Date;

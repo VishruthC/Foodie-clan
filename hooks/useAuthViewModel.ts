@@ -15,8 +15,16 @@ export const useAuthViewModel = (onLoginSuccess: (user: User) => void) => {
   const [chefCode, setChefCode] = useState('');
 
   // Date Formatter: DD/MM/YYYY
-  const handleDobChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    let val = e.target.value.replace(/\D/g, ''); // Remove non-digits
+  // Accepts either an event (typing) or a string (from date picker)
+  const handleDobChange = (eOrString: React.ChangeEvent<HTMLInputElement> | string) => {
+    // Case 1: Direct string from Date Picker
+    if (typeof eOrString === 'string') {
+        setDob(eOrString);
+        return;
+    }
+
+    // Case 2: Typing event
+    let val = eOrString.target.value.replace(/\D/g, ''); // Remove non-digits
     if (val.length > 8) val = val.substring(0, 8); // Max 8 digits (DDMMYYYY)
 
     let formatted = val;

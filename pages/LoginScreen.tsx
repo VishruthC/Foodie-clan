@@ -5,6 +5,7 @@ import { useAuthViewModel } from '../hooks/useAuthViewModel';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { ChefHat, GraduationCap, Lock, Calendar, User as UserIcon, Type } from 'lucide-react';
+import { DatePickerModal } from '../components/ui/DatePickerModal';
 import clsx from 'clsx';
 
 interface LoginScreenProps {
@@ -14,6 +15,7 @@ interface LoginScreenProps {
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const [activeRole, setActiveRole] = useState<UserRole>(UserRole.STUDENT);
   const [isSignUp, setIsSignUp] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const vm = useAuthViewModel(onLoginSuccess);
 
   const handleRoleSwitch = (role: UserRole) => {
@@ -118,16 +120,20 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                       onChange={(e) => vm.student.setUsn(e.target.value)}
                       icon={<UserIcon className="w-5 h-5" />}
                     />
-                    <Input
-                      id="dob"
-                      type="tel" 
-                      label="Date of Birth (DD/MM/YYYY)"
-                      placeholder="DD/MM/YYYY"
-                      value={vm.student.dob}
-                      onChange={vm.student.setDob}
-                      icon={<Calendar className="w-5 h-5" />}
-                      maxLength={10}
-                    />
+                    
+                    {/* Date Picker Input Trigger */}
+                    <div onClick={() => setShowDatePicker(true)}>
+                        <Input
+                          id="dob"
+                          type="text" 
+                          label="Date of Birth"
+                          placeholder="DD/MM/YYYY"
+                          value={vm.student.dob}
+                          readOnly
+                          icon={<Calendar className="w-5 h-5 text-orange-500" />}
+                          className="cursor-pointer !bg-white dark:!bg-gray-800"
+                        />
+                    </div>
                   </div>
 
                   <Button 
@@ -192,6 +198,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         <p className="text-center mt-8 text-sm text-gray-500 dark:text-gray-500">
           &copy; {new Date().getFullYear()} Foodie clan. All rights reserved.
         </p>
+
+        {/* Date Picker Modal */}
+        <DatePickerModal 
+            isOpen={showDatePicker} 
+            onClose={() => setShowDatePicker(false)} 
+            onConfirm={(date) => vm.student.setDob(date)}
+            initialDate={vm.student.dob}
+        />
       </div>
     </div>
   );

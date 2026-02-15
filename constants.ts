@@ -1,9 +1,10 @@
-import { MenuItem, Order, UserRole } from './types';
+import { MenuItem } from './types';
 
 // NOTE: Authentication is now handled via Firebase.
 // Student data is stored in the 'users' collection.
 // Chef access codes are stored in the 'chef_codes' collection.
 // Menu items are stored in the 'menu' collection.
+// Orders are stored in the 'orders' collection.
 
 export const INITIAL_MENU_ITEMS: MenuItem[] = [
   // Chats (Snacks)
@@ -121,23 +122,4 @@ export const INITIAL_MENU_ITEMS: MenuItem[] = [
     category: 'Dessert',
     available: false
   },
-];
-
-export const MOCK_ORDERS: Order[] = [
-  {
-    id: '101',
-    studentName: 'Alice Johnson',
-    items: [INITIAL_MENU_ITEMS[0], INITIAL_MENU_ITEMS[8]], // Pani Puri + Mango Lassi
-    total: 100,
-    status: 'PREPARING',
-    timestamp: new Date()
-  },
-  {
-    id: '102',
-    studentName: 'Bob Smith',
-    items: [INITIAL_MENU_ITEMS[3]], // North Indian Thali
-    total: 120,
-    status: 'PENDING',
-    timestamp: new Date(Date.now() - 1000 * 60 * 5) // 5 mins ago
-  }
 ];

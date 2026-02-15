@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { User, MenuItem } from '../types';
+import { User, MenuItem, CartItem, Order } from '../types';
 import { getMenu } from '../services/menuService';
+import { placeOrder, subscribeToOrder } from '../services/orderService';
 import { MenuItemCard } from '../components/MenuItemCard';
 import { Button } from '../components/ui/Button';
 import { 
@@ -19,7 +20,10 @@ import {
   Wallet,
   CheckCircle,
   ArrowRight,
-  Loader2
+  Loader2,
+  Clock,
+  ChefHat,
+  Package
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
@@ -30,18 +34,14 @@ interface StudentDashboardProps {
   onLogout: () => void;
 }
 
-// Extended interface for Cart items with quantity
-interface CartItem extends MenuItem {
-  quantity: number;
-}
-
-type Tab = 'home' | 'orders' | 'profile' | 'payment' | 'success';
+type Tab = 'home' | 'orders' | 'profile' | 'payment' | 'success' | 'tracking';
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user, onLogout }) => {
   const [activeTab, setActiveTab] = useState<Tab>('home');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [lastOrderId, setLastOrderId] = useState<string | null>(null);
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   
   // Menu State
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
@@ -132,18 +132,26 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user, onLogo
     setActiveTab('payment');
   };
 
-  const handlePaymentSuccess = () => {
-    // Generate Order ID
-    const orderId = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
-    setLastOrderId(orderId);
-    setCart([]); // Clear cart
-    setActiveTab('success');
+  const handlePaymentSuccess = async () => {
+    setIsPlacingOrder(true);
+    try {
+      const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      const orderId = await placeOrder(user.name, user.id, cart, total);
+      
+      setLastOrderId(orderId);
+      setCart([]); // Clear cart
+      setActiveTab('success');
+    } catch (error: any) {
+      toast.error(error.message || "Failed to place order");
+    } finally {
+      setIsPlacingOrder(false);
+    }
   };
 
   const cartTotalItems = cart.reduce((acc, item) => acc + item.quantity, 0);
 
-  // Hide Bottom Nav on Payment and Success screens
-  const showBottomNav = activeTab !== 'payment' && activeTab !== 'success';
+  // Hide Bottom Nav on Payment and Success and Tracking screens
+  const showBottomNav = activeTab !== 'payment' && activeTab !== 'success' && activeTab !== 'tracking';
 
   if (isLoadingMenu) {
     return (
@@ -201,13 +209,21 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user, onLogo
                 cart={cart}
                 onBack={() => setActiveTab('orders')}
                 onSuccess={handlePaymentSuccess}
+                isPlacingOrder={isPlacingOrder}
               />
             )}
 
             {activeTab === 'success' && (
               <OrderSuccessView 
                 orderId={lastOrderId!} 
-                onHome={() => setActiveTab('home')} 
+                onTrackStatus={() => setActiveTab('tracking')} 
+              />
+            )}
+            
+            {activeTab === 'tracking' && lastOrderId && (
+              <OrderStatusView 
+                orderId={lastOrderId} 
+                onBack={() => setActiveTab('home')}
               />
             )}
 
@@ -484,7 +500,7 @@ const OrdersView = ({ cart, onAdd, onRemove, onClearCart, onCheckout }: { cart: 
     );
 };
 
-const PaymentView = ({ cart, onBack, onSuccess }: { cart: CartItem[], onBack: () => void, onSuccess: () => void }) => {
+const PaymentView = ({ cart, onBack, onSuccess, isPlacingOrder }: { cart: CartItem[], onBack: () => void, onSuccess: () => void, isPlacingOrder: boolean }) => {
   const [method, setMethod] = useState<'upi' | 'card' | 'wallet'>('upi');
   const [isProcessing, setIsProcessing] = useState(false);
   const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
@@ -507,7 +523,7 @@ const PaymentView = ({ cart, onBack, onSuccess }: { cart: CartItem[], onBack: ()
       className="p-6 pt-[calc(3rem+env(safe-area-inset-top))] pb-8 h-full flex flex-col"
     >
       <div className="flex items-center gap-4 mb-8">
-          <button onClick={onBack} className="p-2 rounded-full bg-gray-100 dark:bg-gray-800 hover:bg-gray-200">
+          <button onClick={onBack} disabled={isProcessing || isPlacingOrder} className="p-2 rounded-full bg-gray-100 dark:bg-gray-800 hover:bg-gray-200">
               <ChevronLeft className="w-6 h-6 text-gray-700 dark:text-gray-200" />
           </button>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Payment</h1>
@@ -523,6 +539,7 @@ const PaymentView = ({ cart, onBack, onSuccess }: { cart: CartItem[], onBack: ()
       <div className="space-y-3 flex-grow">
         <button 
           onClick={() => setMethod('upi')}
+          disabled={isProcessing || isPlacingOrder}
           className={clsx(
             "w-full p-4 rounded-xl border flex items-center gap-4 transition-all",
             method === 'upi' 
@@ -542,6 +559,7 @@ const PaymentView = ({ cart, onBack, onSuccess }: { cart: CartItem[], onBack: ()
 
         <button 
           onClick={() => setMethod('card')}
+          disabled={isProcessing || isPlacingOrder}
           className={clsx(
             "w-full p-4 rounded-xl border flex items-center gap-4 transition-all",
             method === 'card' 
@@ -561,6 +579,7 @@ const PaymentView = ({ cart, onBack, onSuccess }: { cart: CartItem[], onBack: ()
 
         <button 
           onClick={() => setMethod('wallet')}
+          disabled={isProcessing || isPlacingOrder}
           className={clsx(
             "w-full p-4 rounded-xl border flex items-center gap-4 transition-all",
             method === 'wallet' 
@@ -584,17 +603,17 @@ const PaymentView = ({ cart, onBack, onSuccess }: { cart: CartItem[], onBack: ()
           fullWidth 
           size="lg" 
           onClick={handlePay} 
-          isLoading={isProcessing}
+          isLoading={isProcessing || isPlacingOrder}
           className="bg-gray-900 dark:bg-white dark:text-gray-900 text-white hover:bg-gray-800 dark:hover:bg-gray-100"
         >
-          Pay ₹{total.toFixed(2)}
+          {isProcessing ? "Processing..." : isPlacingOrder ? "Placing Order..." : `Pay ₹${total.toFixed(2)}`}
         </Button>
       </div>
     </motion.div>
   );
 };
 
-const OrderSuccessView = ({ orderId, onHome }: { orderId: string, onHome: () => void }) => {
+const OrderSuccessView = ({ orderId, onTrackStatus }: { orderId: string, onTrackStatus: () => void }) => {
   return (
     <motion.div 
       initial={{ scale: 0.9, opacity: 0 }} 
@@ -611,17 +630,120 @@ const OrderSuccessView = ({ orderId, onHome }: { orderId: string, onHome: () => 
 
        <div className="bg-gray-50 dark:bg-gray-800 rounded-2xl p-6 w-full max-w-sm mb-8 border border-gray-100 dark:border-gray-700">
           <p className="text-xs text-gray-400 uppercase tracking-wide font-bold mb-1">Order ID</p>
-          <p className="text-3xl font-mono font-bold text-gray-900 dark:text-white tracking-widest">{orderId}</p>
+          <p className="text-3xl font-mono font-bold text-gray-900 dark:text-white tracking-widest">{orderId.slice(-6).toUpperCase()}</p>
        </div>
 
-       <div className="bg-amber-50 dark:bg-amber-900/10 p-4 rounded-xl flex items-center justify-center gap-3 w-full max-w-sm mb-auto">
-         <div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></div>
-         <p className="text-amber-700 dark:text-amber-400 font-semibold text-sm">Estimated time: 15 mins</p>
-       </div>
-
-       <Button onClick={onHome} fullWidth className="mt-6">
-         Back to Home <ArrowRight className="w-4 h-4 ml-2" />
+       <Button onClick={onTrackStatus} fullWidth className="mt-6">
+         Track Order Status <ArrowRight className="w-4 h-4 ml-2" />
        </Button>
+    </motion.div>
+  );
+};
+
+const OrderStatusView = ({ orderId, onBack }: { orderId: string, onBack: () => void }) => {
+  const [order, setOrder] = useState<Order | null>(null);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToOrder(orderId, (updatedOrder) => {
+      setOrder(updatedOrder);
+    });
+    return () => unsubscribe();
+  }, [orderId]);
+
+  if (!order) {
+    return (
+      <div className="flex items-center justify-center h-full pt-20">
+        <Loader2 className="w-8 h-8 text-primary-500 animate-spin" />
+      </div>
+    );
+  }
+
+  const steps = [
+    { status: 'PENDING', label: 'Order Placed', icon: <Package className="w-5 h-5" /> },
+    { status: 'PREPARING', label: 'Preparing', icon: <ChefHat className="w-5 h-5" /> },
+    { status: 'READY', label: 'Ready for Pickup', icon: <Utensils className="w-5 h-5" /> },
+    { status: 'COMPLETED', label: 'Picked Up', icon: <CheckCircle className="w-5 h-5" /> },
+  ];
+
+  const currentStepIndex = steps.findIndex(s => s.status === order.status);
+
+  return (
+    <motion.div 
+      initial={{ x: 20, opacity: 0 }} 
+      animate={{ x: 0, opacity: 1 }}
+      exit={{ x: -20, opacity: 0 }}
+      className="p-6 pt-[calc(3rem+env(safe-area-inset-top))] h-full flex flex-col"
+    >
+      <div className="flex items-center gap-4 mb-8">
+          <button onClick={onBack} className="p-2 rounded-full bg-gray-100 dark:bg-gray-800 hover:bg-gray-200">
+              <Home className="w-6 h-6 text-gray-700 dark:text-gray-200" />
+          </button>
+          <div>
+             <h1 className="text-xl font-bold text-gray-900 dark:text-white">Order Status</h1>
+             <p className="text-xs text-gray-500">#{order.id.slice(-6).toUpperCase()}</p>
+          </div>
+      </div>
+
+      <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700 mb-8">
+         <div className="flex items-center justify-between mb-6">
+            <span className="text-sm font-bold text-gray-500">Estimated Time</span>
+            <span className="text-2xl font-bold text-primary-600">
+               {order.status === 'COMPLETED' ? 'Done' : order.status === 'READY' ? 'Now' : '15 min'}
+            </span>
+         </div>
+         
+         <div className="relative space-y-8 pl-4">
+             {/* Vertical Line */}
+             <div className="absolute left-[19px] top-2 bottom-6 w-0.5 bg-gray-100 dark:bg-gray-700 -z-10"></div>
+             
+             {steps.map((step, index) => {
+                 const isCompleted = index <= currentStepIndex;
+                 const isActive = index === currentStepIndex;
+                 
+                 return (
+                     <div key={step.status} className={clsx("flex items-center gap-4 relative", isCompleted ? "opacity-100" : "opacity-40")}>
+                         <div className={clsx(
+                             "w-10 h-10 rounded-full flex items-center justify-center border-4 transition-all duration-500",
+                             isActive 
+                               ? "bg-white border-primary-500 text-primary-600 shadow-lg shadow-primary-500/20 scale-110" 
+                               : isCompleted 
+                                 ? "bg-primary-500 border-primary-500 text-white" 
+                                 : "bg-gray-100 dark:bg-gray-700 border-gray-100 dark:border-gray-700 text-gray-400"
+                         )}>
+                             {step.icon}
+                         </div>
+                         <div>
+                             <p className={clsx("font-bold text-sm", isActive ? "text-primary-600" : "text-gray-900 dark:text-white")}>
+                                 {step.label}
+                             </p>
+                             {isActive && (
+                                 <p className="text-xs text-gray-500 animate-pulse">In Progress...</p>
+                             )}
+                         </div>
+                     </div>
+                 );
+             })}
+         </div>
+      </div>
+
+      <div className="bg-gray-50 dark:bg-gray-800/50 rounded-xl p-4 flex-grow">
+          <h3 className="font-bold text-gray-900 dark:text-white mb-4 text-sm uppercase tracking-wider">Order Details</h3>
+          <div className="space-y-3">
+              {order.items.map((item, idx) => (
+                  <div key={idx} className="flex justify-between text-sm">
+                      <span className="text-gray-700 dark:text-gray-300">
+                          <span className="font-bold mr-2">{item.quantity}x</span> 
+                          {item.name}
+                      </span>
+                      <span className="text-gray-500">₹{(item.price * item.quantity).toFixed(2)}</span>
+                  </div>
+              ))}
+          </div>
+          <div className="border-t border-gray-200 dark:border-gray-700 mt-4 pt-4 flex justify-between font-bold text-gray-900 dark:text-white">
+              <span>Total Paid</span>
+              <span>₹{order.total.toFixed(2)}</span>
+          </div>
+      </div>
     </motion.div>
   );
 };
