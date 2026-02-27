@@ -7,22 +7,20 @@ import { ChefDashboard } from './pages/ChefDashboard';
 import { auth } from './services/firebaseConfig';
 import { getUserProfile, logoutUser } from './services/authService';
 import { Loader2 } from 'lucide-react';
+import { App as CapacitorApp } from '@capacitor/app';
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Handle Session Persistence
   useEffect(() => {
     const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
       if (firebaseUser) {
-        // User is signed in. Fetch their profile from Firestore.
         try {
           const userProfile = await getUserProfile(firebaseUser.uid);
           if (userProfile) {
             setUser(userProfile);
           } else {
-            // Fallback if firestore doc is missing but auth exists
             setUser({
                 id: firebaseUser.uid,
                 name: firebaseUser.displayName || 'Student',
@@ -33,17 +31,46 @@ function App() {
           console.error("Session restoration failed", error);
         }
       } else {
-        // User is signed out
         setUser(null);
       }
       setLoading(false);
     });
-
-    // Cleanup subscription
     return () => unsubscribe();
   }, []);
 
+  // History Guard & Hardware Back Button: Ensure we don't exit the app if logged in and at the root
+  useEffect(() => {
+    if (!user) return;
+
+    const handlePopState = (event: PopStateEvent) => {
+      // If the user is logged in and they try to go back to the empty state (root),
+      // we push them back to #home to prevent the app from closing.
+      if (!window.location.hash || window.location.hash === '#') {
+        window.history.pushState({ tab: 'home' }, '', '#home');
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+
+    // Intercept hardware Android back button
+    const backButtonListener = CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+      // If we are at the root or hash is #home, exit instead of navigating back
+      if (!window.location.hash || window.location.hash === '#' || window.location.hash === '#home') {
+        CapacitorApp.exitApp();
+      } else {
+        window.history.back();
+      }
+    });
+
+    return () => {
+        window.removeEventListener('popstate', handlePopState);
+        backButtonListener.then(listener => listener.remove());
+    };
+  }, [user]);
+
   const handleLogin = (loggedInUser: User) => {
+    // When logging in, push the initial dashboard state to history
+    window.history.pushState({ tab: 'home' }, '', '#home');
     setUser(loggedInUser);
   };
 
@@ -52,6 +79,7 @@ function App() {
         await logoutUser();
     }
     setUser(null);
+    window.location.hash = '';
   };
 
   if (loading) {
@@ -64,16 +92,7 @@ function App() {
 
   return (
     <>
-      <Toaster 
-        position="top-center"
-        toastOptions={{
-          style: {
-            background: '#333',
-            color: '#fff',
-          },
-        }}
-      />
-      
+      <Toaster position="top-center" />
       {!user ? (
         <LoginScreen onLoginSuccess={handleLogin} />
       ) : user.role === UserRole.STUDENT ? (

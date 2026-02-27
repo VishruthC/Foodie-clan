@@ -115,7 +115,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     <Input
                       id="usn"
                       label="USN (University Seat Number)"
-                      placeholder="e.g. 1RV20CS001"
+                      placeholder="e.g. U03ZX24....."
                       value={vm.student.usn}
                       onChange={(e) => vm.student.setUsn(e.target.value)}
                       icon={<UserIcon className="w-5 h-5" />}

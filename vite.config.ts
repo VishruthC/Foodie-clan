@@ -9,13 +9,6 @@ export default defineConfig({
   base: './',
   build: {
     outDir: 'dist',
-    emptyOutDir: true,
-    rollupOptions: {
-      external: [
-        'firebase/compat/app',
-        'firebase/compat/auth',
-        'firebase/compat/firestore'
-      ]
-    }
+    emptyOutDir: true
   }
 })

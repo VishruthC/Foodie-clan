@@ -2,20 +2,18 @@ import firebase from "firebase/compat/app";
 import "firebase/compat/auth";
 import "firebase/compat/firestore";
 
-// TODO: Replace with your actual Firebase project configuration
-// You can find this in Firebase Console -> Project Settings -> General -> Your apps
 const firebaseConfig = {
-  apiKey: "AIzaSyCKkeVEMKVouba5sP8g11RTnR_YEzz3ZAA",
-  authDomain: "foodie-clan-82492.firebaseapp.com",
-  projectId: "foodie-clan-82492",
-  storageBucket: "foodie-clan-82492.firebasestorage.app",
-  messagingSenderId: "580730670157",
-  appId: "1:580730670157:web:8fa89bb3200fe09a352004"
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-// Initialize Firebase
-// Use existing app if available (prevents initialization errors during hot reload)
-const app = !firebase.apps.length ? firebase.initializeApp(firebaseConfig) : firebase.app();
+const app = !firebase.apps.length
+  ? firebase.initializeApp(firebaseConfig)
+  : firebase.app();
 
 export const auth = app.auth();
 export const db = app.firestore();

@@ -31,7 +31,8 @@ export interface Order {
   studentId: string;
   items: CartItem[];
   total: number;
-  status: 'PENDING' | 'PREPARING' | 'READY' | 'COMPLETED';
+  status: 'PENDING' | 'READY' | 'COMPLETED';
+  paymentMethod: 'UPI' | 'CARD';
   timestamp: Date;
 }
 

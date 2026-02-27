@@ -8,10 +8,11 @@ const COLLECTION_NAME = 'orders';
  * Places a new order in Firestore.
  */
 export const placeOrder = async (
-  studentName: string, 
-  studentId: string, 
-  items: CartItem[], 
-  total: number
+  studentName: string,
+  studentId: string,
+  items: CartItem[],
+  total: number,
+  paymentMethod: 'UPI' | 'CARD'
 ): Promise<string> => {
   try {
     const orderRef = db.collection(COLLECTION_NAME).doc();
@@ -19,12 +20,13 @@ export const placeOrder = async (
       id: orderRef.id,
       studentName,
       studentId,
-      items, // Firestore creates an array of maps automatically
+      items,
       total,
+      paymentMethod,
       status: 'PENDING',
       timestamp: firebase.firestore.FieldValue.serverTimestamp()
     };
-    
+
     await orderRef.set(newOrder);
     return orderRef.id;
   } catch (error) {
@@ -85,4 +87,27 @@ export const updateOrderStatus = async (orderId: string, status: Order['status']
     console.error("Error updating order status:", error);
     throw new Error("Failed to update status.");
   }
+};
+
+/**
+ * Subscribes to all orders placed by a specific student.
+ * Returns an unsubscribe function.
+ */
+export const subscribeToStudentOrders = (studentId: string, onUpdate: (orders: Order[]) => void) => {
+  return db.collection(COLLECTION_NAME)
+    .where('studentId', '==', studentId)
+    .orderBy('timestamp', 'desc')
+    .onSnapshot((snapshot) => {
+      const orders = snapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+          ...data,
+          id: doc.id,
+          timestamp: data.timestamp?.toDate() || new Date()
+        } as Order;
+      });
+      onUpdate(orders);
+    }, (error) => {
+      console.error("Student orders subscription error:", error);
+    });
 };
